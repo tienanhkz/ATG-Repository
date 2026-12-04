@@ -51,13 +51,17 @@
     const lang = window.ATG_LANG;
     const dict = NAV_I18N[lang];
     document.documentElement.lang = lang;
-    document.querySelectorAll(".atg-nav__menu a").forEach((a) => {
+    document.querySelectorAll(".atg-nav__menu a, .mech-subnav a").forEach((a) => {
       const href = a.getAttribute("href") || "";
       const span = a.querySelector("span") || a;
       if (href.includes("mechanic.html")) span.textContent = dict.bp;
       else if (href.includes("gold-efficiency.html")) span.textContent = dict.gold;
       else if (href.includes("magic-lifesteal.html")) span.textContent = dict.mls;
       else if (href.includes("interactive-map.html")) span.textContent = dict.imap;
+    });
+    document.querySelectorAll(".atg-nav__link--soon").forEach((el) => {
+      const tag = el.querySelector(".soon-tag");
+      if (tag) el.innerHTML = `${dict.cmp} <span class="soon-tag">${tag.textContent}</span>`;
     });
     const btn = document.getElementById("atgLangBtn");
     if (btn) {

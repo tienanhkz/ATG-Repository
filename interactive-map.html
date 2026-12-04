@@ -723,6 +723,7 @@
 
     const esc = s => String(s ?? "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     const norm = s => String(s ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/[^a-z0-9]+/g, "");
+    const heroDisp = h => (window.ATG_LANG === "en" ? (h.name_en || h.name) : h.name);
     const fmtClock = sec => {
       const s = Math.max(0, Math.floor(sec));
       return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
@@ -919,6 +920,7 @@
       document.getElementById("tacticsTray").classList.toggle("hidden", !isMap);
       document.getElementById("bkTimeline").classList.toggle("hidden", state.mode !== "rhythm");
       canvas.classList.toggle("is-draw", isMap);
+      canvas.style.display = isMap ? "" : "none";
       tokenLayer.style.display = isMap ? "" : "none";
 
       const hints = {
@@ -992,6 +994,7 @@
       const laneOrder = ["dsl", "jg", "mid", "sp", "ad"];
       const selectLane = (laneKey, px, py) => {
         const info = LANE_INFO[laneKey], lIdx = laneOrder.indexOf(laneKey);
+        state.activeId = laneKey;
         focusCamera(px, py, 1.75);
         openDrawer({
           icon: info.icon, title: info.name, tags: info.tags, sections: [{ h: "Giới thiệu đường", t: info.desc }], counter: `${lIdx + 1} / 5 Đường`,
@@ -1023,6 +1026,7 @@
       }).join("");
       const selectRhythm = (idx) => {
         const i = (idx + items.length) % items.length, it = items[i];
+        state.activeId = it.id;
         markerLayer.querySelectorAll(".bk-rhythm-pin").forEach(el => el.classList.toggle("is-active", el.dataset.rid === it.id));
         focusCamera(it.ax, it.ay, 1.85);
         openDrawer({
@@ -1190,10 +1194,11 @@
           `;
         }
         const h = state.heroMap[tk.slug]; if (!h) return "";
+        const hName = heroDisp(h);
         return `
           <div class="im-token im-token--${tk.side}" data-tkid="${tk.id}" style="left:${tk.x * 100}%;top:${tk.y * 100}%">
-            <img src="./${h.avatar}" alt="${esc(h.name)}">
-            <span class="im-token__tag">${esc(tk.lane || h.name)}</span>
+            <img src="./${h.avatar}" alt="${esc(hName)}">
+            <span class="im-token__tag">${esc(tk.lane || hName)}</span>
             <button type="button" class="im-token__del" data-deltk="${tk.id}">✕</button>
           </div>
         `;
@@ -1249,7 +1254,7 @@
             if (overTray) {
               state.tokens = state.tokens.filter(t => t.id !== tk.id);
               renderTokens();
-              showToast(`Đã gỡ ${isMinion ? "lính" : (h?.name || "tướng")} khỏi bản đồ`);
+              showToast(`Đã gỡ ${isMinion ? "lính" : (h ? heroDisp(h) : "tướng")} khỏi bản đồ`);
             } else {
               el.style.opacity = "";
             }
@@ -1279,7 +1284,7 @@
       const nq = norm(state.heroQuery);
       const list = nq ? state.heroes.filter(h => norm(`${h.name} ${h.name_en || ""} ${h.slug}`).includes(nq)) : state.heroes;
       const strip = document.getElementById("tacHeroStrip");
-      strip.innerHTML = list.map(h => `<button type="button" class="bk-hbtn" data-slug="${esc(h.slug)}" title="Kéo thả hoặc bấm để đặt ${esc(h.name)}"><img src="./${h.avatar}" alt="" draggable="false" loading="lazy"></button>`).join("");
+      strip.innerHTML = list.map(h => `<button type="button" class="bk-hbtn" data-slug="${esc(h.slug)}" title="Kéo thả hoặc bấm để đặt ${esc(heroDisp(h))}"><img src="./${h.avatar}" alt="" draggable="false" loading="lazy"></button>`).join("");
       strip.querySelectorAll(".bk-hbtn").forEach(b => {
         b.addEventListener("pointerdown", e => {
           if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -1548,6 +1553,8 @@
     document.querySelectorAll(".bk-tab").forEach(b => b.addEventListener("click", () => { state.mode = b.dataset.mode; renderMode(); }));
     document.querySelectorAll(".bk-tm-step").forEach(b => b.addEventListener("click", () => { state.rhythmTime = Number(b.dataset.time); closeDrawer(true); renderRhythmPins(); }));
     viewport.addEventListener("click", e => { if (!e.target.closest(".bk-drawer") && state.activeId) closeDrawer(true); });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && state.activeId) closeDrawer(true); });
+    window.addEventListener("atg-lang-change", () => { renderTacHeroStrip(); renderTokens(); });
 
     document.querySelectorAll("#toolBtns button").forEach(b => b.addEventListener("click", () => {
       state.tool = b.dataset.tool;
